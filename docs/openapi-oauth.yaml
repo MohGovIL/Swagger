@@ -306,9 +306,9 @@ paths:
 
         Management and introspection-caller grants retain scope=system/*.crus and their respective exact resources. They do not include authorization_details. Authorization-code requests retain their existing code/PKCE contract and authentication-only assertion.
 
-        Data Source client_credentials requests SHALL include one resource, one coarse unfiltered scope string and one form parameter authorization_details containing a JSON array with exactly one PCM object. Consent requests supply only the Consent business identifier. Presence/authentication supply a Contract plus Patient identifiers. Discovery supplies only its Contract; PCM derives the representative from the successful authentication context already held by the same PCM flow. No session handle or representative identifier is added to the wire request. Caller-supplied service, purpose, organization or population is prohibited. Unknown or mixed context shapes and duplicate JSON keys/items are invalid_authorization_details; duplicate singleton form parameters or mixed legacy/RAR requests are invalid_request.
+        Data Source client_credentials requests SHALL include one resource, one unfiltered scope string listing the SMART resource scopes the client needs and one form parameter authorization_details containing a JSON array with exactly one PCM object. Consent requests supply only the Consent business identifier. Presence/authentication supply a Contract plus Patient identifiers. Discovery supplies only its Contract; PCM derives the representative from the successful authentication context already held by the same PCM flow. No session handle or representative identifier is added to the wire request. Caller-supplied service, purpose, organization or population is prohibited. Unknown or mixed context shapes and duplicate JSON keys/items are invalid_authorization_details; duplicate singleton form parameters or mixed legacy/RAR requests are invalid_request.
 
-        PCM derives caller identity from registration, resolves the basis and any Consent service, validates current organization/client/Contract or Consent eligibility and the target's active Endpoint, and compiles scope. Requested permissions and authoritative policy are intersected; unsupported or excessive resource/interaction requests are invalid_scope. Equivalent constraints within one scope are conjunctive; separate complete scopes grant a union. A token targets exactly one active Endpoint.address; missing/repeated/mismatched/inactive targets are invalid_target. No URI-prefix or redirect equivalence is permitted.
+        PCM derives caller identity from registration, resolves the basis and any Consent service, validates current organization/client/Contract or Consent eligibility and the target's active Endpoint, and derives the effective scopes from its authorization policy. For Consent access, presence, authentication and dependent discovery, PCM v1 always ignores the requested scopes. They neither limit nor expand the grant. A difference between requested and authorized permissions does not trigger invalid_scope. Equivalent constraints within one scope are conjunctive; separate complete scopes grant a union. A token targets exactly one active Endpoint.address; missing/repeated/mismatched/inactive targets are invalid_target. No URI-prefix or redirect equivalence is permitted.
 
         Every effective resource scope for presence, authentication and dependent discovery SHALL include _security=http://fhir.health.gov.il/cs/il-hdp-information-buckets|patientDemographics. The discovery RelatedPerson scope SHALL also include _tag=http://fhir.health.gov.il/cs/il-hdp-resource-tags|hmo-dependent-discovery. These constraints are not repeated in the coarse requested scopes or FHIR queries. The Patient discovery scope retains its identifier-based reverse chain; PCM filters candidate eligibility using the same matching RelatedPerson record.
 
@@ -2092,10 +2092,10 @@ components:
         scope:
           type: string
           pattern: '^(?:patient|system)/[A-Z][A-Za-z]+\.(?:r|s|rs)(?: (?:patient|system)/[A-Z][A-Za-z]+\.(?:r|s|rs))*$'
-          description: Unfiltered resource/interaction ceiling. Consent uses patient/ scopes; authentication requests
-            patient/Patient.s; presence requests system/Patient.s; discovery requests system/Patient.s system/RelatedPerson.s.
-            PCM compiles all predicates. Unsupported resource names, duplicates, mixed context families and permissions
-            outside the service are invalid_scope.
+          description: Clients SHALL request the unfiltered SMART resource scopes they need, separated by spaces.
+            PCM v1 always ignores the requested scopes and derives the effective scopes and predicates
+            from its authorization policy for the resolved Consent or Contract. The field and its syntax
+            remain required even when the effective grant differs.
         authorization_details:
           $ref: '#/components/schemas/AuthorizationDetailsFormValue'
     ClientAssertionType:
@@ -3121,7 +3121,7 @@ components:
                 error: unauthorized_client
                 error_description: Client is not authorized for this token class
             invalidScope:
-              summary: Unsupported or excessive scope
+              summary: Unsupported management or introspection-caller scope
               value:
                 error: invalid_scope
                 error_description: Requested scope is not supported for this token class

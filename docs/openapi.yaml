@@ -8,7 +8,9 @@ info:
   description: |
     Combined OpenAPI entry point that references the FHIR and OAuth2 specifications.
     Data Source authorization uses RFC 9396 authorization_details with authentication-only
-    private_key_jwt. PCM system workflows use self-contained read-only Contract grants; Contract.subType selects their scope and disclosure rules. Contract OAuth context omits HealthcareService; Consent context retains it. Contracts use executed/terminated/revoked lifecycle states, explicit PCM-managed source lists and optional expiry.
+    private_key_jwt. For Data Source client_credentials grants, clients SHALL request the scopes they need.
+    PCM v1 always ignores the requested scopes and derives effective scopes from its authorization policy.
+    PCM system workflows use self-contained read-only Contract grants; Contract.subType selects their scope and disclosure rules. Contract OAuth context omits HealthcareService; Consent context retains it. Contracts use executed/terminated/revoked lifecycle states, explicit PCM-managed source lists and optional expiry.
     Contract.type has a required binding to the PCM Authorization Contract Type ValueSet
     (`http://pcm.fhir.health.gov.il/ValueSet/pcm-authorization-type`), containing only
     `data-access-authorization` from the PCM Authorization Vocabulary.
