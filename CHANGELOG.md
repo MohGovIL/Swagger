@@ -26,7 +26,7 @@ This release upgrades the combined, FHIR and OAuth2 contracts together from 0.3.
 ### Breaking: Data Source authorization moves to RAR
 
 - All `private_key_jwt` assertions now authenticate the client only. Remove `extensions.hl7-b2b` and all caller-derived business authorization claims; unknown claims are rejected. The opaque client ID, exact receiving endpoint audience, maximum 300-second assertion lifetime and fresh single-use `jti` requirements continue to apply.
-- Data Source `client_credentials` requests require one exact active `Endpoint.address` resource, an unfiltered resource/interaction `scope`, and one `authorization_details` form parameter. Serialize this parameter as a JSON array containing exactly one object of type `https://pcm.fhir.health.gov.il/authorization-details/fhir-data-access`, then form-encode the string once. Duplicate JSON keys, semantic context items and singleton form parameters are rejected.
+- Data Source `client_credentials` requests require one exact active `Endpoint.address` resource, one `scope` field listing the unfiltered SMART resource scopes the client needs, and one `authorization_details` form parameter. Serialize this parameter as a JSON array containing exactly one object of type `https://pcm.fhir.health.gov.il/authorization-details/fhir-data-access`, then form-encode the string once. Duplicate JSON keys, semantic context items and singleton form parameters are rejected.
 - Consent access supplies only the Consent business identifier in `fhirContext`, with role `authorization-basis`. It replaces the old absolute Consent URL in the B2B assertion. PCM derives the Patient, HealthcareService, organization, purpose and effective scope from authoritative state; callers must not supply these derived values.
 - Presence and patient authentication supply a Contract business identifier as the authorization basis plus the supported Patient identifiers. Dependent discovery supplies only its Contract identifier; PCM obtains the representative identity and freshness from the same authenticated server-side flow. A standalone external token request cannot establish that trusted context.
 - The separate `PresenceTokenRequest` branch is replaced by the common RAR Data Source request. Management, authorization-code/PKCE and introspection-caller grants retain their existing flows; management and introspection-caller requests do not carry `authorization_details`.
@@ -50,9 +50,11 @@ The FHIR API adds `GET /Contract`, form-encoded `POST /Contract/_search`, and `G
 
 ### Scope enforcement and workflow boundaries
 
-| Workflow | Coarse requested scope | Effective authorization requirements |
+For all four Data Source workflows, PCM v1 always ignores the requested scopes and derives the effective grant and its predicates from its authorization policy. A difference between requested and granted permissions does not trigger `invalid_scope`.
+
+| Workflow | Example requested scope | Effective authorization requirements |
 | --- | --- | --- |
-| Consent | Applicable `patient/` resource scopes | PCM derives the patient, service policy and permitted disclosure from the Consent. |
+| Consent | `patient/Observation.rs` | PCM derives the patient, service policy and permitted disclosure from the Consent. |
 | Presence | `system/Patient.s` | One or more distinct patient identifiers, authorized identifier-set search and count-only disclosure. |
 | Home-HMO authentication | `patient/Patient.s` | Exactly one patient, the verified home HMO, and the prescribed contact projection. |
 | Dependent discovery | `system/Patient.s system/RelatedPerson.s` | Trusted post-authentication representative context, constrained searches and workflow projections. |
@@ -74,7 +76,7 @@ The Data Source must enforce each complete scope alternative, context, permitted
 - Search-Bundle entries now require absolute `fullUrl` identities. Production examples use the production base; test identities use the test base. Contract search has its own typed Bundle and Contract-specific bad-request/forbidden examples.
 - Information buckets now permit multiple `taggedDetails` subextensions; the previous three-part overall maximum and single-`taggedDetails` maximum are removed. Exactly one bucket and one history-depth part remain required.
 - Service Provider creation clarifies that the client proposes the name and PCM validates and stores the authoritative value; later updates repeat it unchanged. Existing contact collection replacement, owned Endpoint identity and read-only certificate inventory rules remain in force.
-- Token errors distinguish malformed/mixed requests (`invalid_request`), invalid authorization basis/context (`invalid_authorization_details`), unsupported/excessive scopes (`invalid_scope`), target failures (`invalid_target`), client eligibility/authentication failures and authorization-code/PKCE failures. Inactive introspection remains deliberately non-diagnostic.
+- Token errors distinguish malformed/mixed requests (`invalid_request`), invalid authorization basis/context (`invalid_authorization_details`), unsupported management or introspection-caller scopes (`invalid_scope`), target failures (`invalid_target`), client eligibility/authentication failures and authorization-code/PKCE failures. Inactive introspection remains deliberately non-diagnostic.
 - Inline FHIR examples are consolidated into named components, and Contract lifecycle/source-membership, authentication and discovery examples are added. OAuth examples cover RAR forms, effective scopes, production/test responses, both signing algorithms, optional key selection and certificate correlation. National-ID examples use checksum-valid illustrative values while preserving leading zeros; this corrects examples rather than introducing a new checksum rule.
 - All three API versions and embedded CapabilityStatement metadata advance to 0.4.1. The combined contract explicitly references both security schemes, and the Redoc HTML reference is rebuilt from the combined entry point.
 
